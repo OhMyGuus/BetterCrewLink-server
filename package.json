@@ -4,6 +4,7 @@
  "main": "index.js",
  "license": "GPL-3.0-or-later",
  "dependencies": {
+  "dotenv": "^16.0.0",
   "express": "^4.17.1",
   "morgan": "^1.10.0",
   "node-turn": "0.0.6",

@@ -4,7 +4,7 @@
  "main": "index.js",
  "license": "GPL-3.0-or-later",
  "dependencies": {
-  "express": "^4.17.1",
+  "express": "^4.17.3",
   "morgan": "^1.10.0",
   "node-turn": "0.0.6",
   "pug": "^3.0.0",

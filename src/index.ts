@@ -5,7 +5,7 @@ import { Server } from 'http';
 import { Server as HttpsServer } from 'https';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import socketIO from 'socket.io';
+import { Server as SocketIOServer, Socket } from 'socket.io';
 import Tracer from 'tracer';
 import morgan from 'morgan';
 import peerConfig from './peerConfig';
@@ -66,7 +66,17 @@ if (peerConfig.integratedRelay.enabled) {
 	turnServer.start();
 }
 
-const io = socketIO(server);
+// `allowEIO3` keeps Engine.IO v3 clients working, which is every BetterCrewLink release
+// up to and including 3.1.4 and the mobile client. Without it this upgrade would cut them
+// off; with it, both protocol generations are served from one process.
+//
+// CORS is set back to what socket.io 2 did by default. Socket.IO 3 began refusing
+// cross-origin requests unless told otherwise, and the browser-based clients that reach
+// this server do send an Origin.
+const io = new SocketIOServer(server, {
+	allowEIO3: true,
+	cors: { origin: '*', methods: ['GET', 'POST'] },
+});
 const clients = new Map<string, Client>();
 const publicLobbies = new Map<string, PublicLobby>();
 const lobbyCodes = new Map<number, string>();
@@ -130,20 +140,20 @@ app.get('/lobbies', (req, res) => {
 	res.json(Array.from(publicLobbies.values()));
 });
 
-const leaveroom = (socket: socketIO.Socket, code: string) => {
+const leaveroom = (socket: Socket, code: string) => {
 	if (!code) {
 		return;
 	}
 	if (code && (code.length === 6 || code.length === 4)) socket.leave(code);
 
-	if ((io.sockets.adapter.rooms[code]?.length ?? 0) <= 0) {
+	if ((io.sockets.adapter.rooms.get(code)?.size ?? 0) <= 0) {
 		if (allLobbies.has(code)) {
 			allLobbies.delete(code);
 		}
 		removePublicLobby(code);
 	}
 };
-io.on('connection', (socket: socketIO.Socket) => {
+io.on('connection', (socket: Socket) => {
 	connectionCount++;
 	logger.info('Total connected: %d in %d lobbies', connectionCount, allLobbies.size);
 	let code: string | null = null;
@@ -178,8 +188,9 @@ io.on('connection', (socket: socketIO.Socket) => {
 		}
 
 		let otherClients: any = {};
-		if (io.sockets.adapter.rooms[c]) {
-			let socketsInLobby = Object.keys(io.sockets.adapter.rooms[c].sockets);
+		const lobbyRoom = io.sockets.adapter.rooms.get(c);
+		if (lobbyRoom) {
+			let socketsInLobby = Array.from(lobbyRoom);
 			for (let s of socketsInLobby) {
 				if (s !== socket.id) otherClients[s] = clients.get(s);
 			}
@@ -191,7 +202,7 @@ io.on('connection', (socket: socketIO.Socket) => {
 			allLobbies.get(c).connectedCount++;
 			if (isHost) {
 				allLobbies.get(c).hostId = clientId;
-				socket.to(code).broadcast.emit('setHost', clientId);
+				socket.to(code).emit('setHost', clientId);
 			}
 			socket.emit('setHost', allLobbies.get(c).hostId);
 		}
@@ -199,7 +210,7 @@ io.on('connection', (socket: socketIO.Socket) => {
 		if (code != c) leaveroom(socket, code);
 		code = c;
 		socket.join(code);
-		socket.to(code).broadcast.emit('join', socket.id, {
+		socket.to(code).emit('join', socket.id, {
 			playerId: id,
 			clientId: clientId,
 		});
@@ -210,7 +221,7 @@ io.on('connection', (socket: socketIO.Socket) => {
 		if (code === c) {
 			if (allLobbies.has(c)) {
 				allLobbies.get(c).hostId = clientId;
-				socket.to(code).broadcast.emit('setHost', clientId);
+				socket.to(code).emit('setHost', clientId);
 			}
 		}
 	});
@@ -234,7 +245,7 @@ io.on('connection', (socket: socketIO.Socket) => {
 			clientId: clientId,
 		};
 		clients.set(socket.id, client);
-		socket.to(code).broadcast.emit('setClient', socket.id, client);
+		socket.to(code).emit('setClient', socket.id, client);
 	});
 
 	socket.on('leave', () => {
@@ -247,7 +258,7 @@ io.on('connection', (socket: socketIO.Socket) => {
 	socket.on('VAD', (activity: boolean) => {
 		let client = clients.get(socket.id);
 		if (code && client) {
-			socket.to(code).broadcast.emit('VAD', {
+			socket.to(code).emit('VAD', {
 				activity,
 				client,
 				socketId: socket.id,

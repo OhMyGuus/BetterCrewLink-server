@@ -1,16 +1,12 @@
 {
 	"compilerOptions": {
-		"module": "commonjs",
+		"module": "Node16",
+		"target": "ES2022",
+		"types": ["node"],
+		"rootDir": "src",
 		"noImplicitAny": true,
 		"sourceMap": true,
-		"outDir": "dist",
-		"baseUrl": ".",
-		"esModuleInterop": true,
-		"paths": {
-			"*": [
-				"node_modules/*"
-			]
-		}
+		"outDir": "dist"
 	},
 	"include": [
 		"src/**/*", "types/node-turn/index.d.ts"

@@ -1,0 +1,11 @@
+*
+!package.json
+!yarn.lock
+!tsconfig.json
+!tsconfig.protocol.json
+!src/
+!types/
+!tests/
+!config/peerConfig.example.yml
+!views/
+!public/

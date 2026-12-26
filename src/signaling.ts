@@ -2,7 +2,8 @@ import { Server as HttpServer } from 'http';
 import { Server as HttpsServer } from 'https';
 import { Server } from 'socket.io';
 import type { VoiceServer, VoiceSocket } from './voiceSocket';
-import type { ClientEvents, ServerEvents } from './protocol/events';
+import { type ClientEvents, type ServerEvents, signalingVersion } from './protocol/events';
+import { protocolVersion } from './protocol/mobileFrame';
 import { isPeerSignal } from './protocol/peerSignal';
 import { ICEServer } from './ICEServer';
 import { LobbyDirectory } from './lobbyDirectory';
@@ -20,6 +21,12 @@ export function createSignalingServer(
 	const lobbies = new Map<string, VoiceLobby>();
 	const mobile = new MobileSessions(io);
 	io.on('connection', (socket) => {
+		if (socket.handshake.auth?.capabilitiesOnly === true) {
+			socket.once('voice_capabilities', (reply) => {
+				if (typeof reply === 'function') reply({ signaling: signalingVersion, mobileFrame: protocolVersion });
+			});
+			return;
+		}
 		const lease = relay?.acquire();
 		if (lease) socket.once('disconnect', lease.release);
 		socket.emit(

@@ -15,6 +15,7 @@ async function setup(t, relay, expectedServers = []) {
 	await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
 	return {
 		service,
+		url: 'http://127.0.0.1:' + http.address().port,
 		async connect() {
 			const socket = io('http://127.0.0.1:' + http.address().port, {
 				transports: ['websocket'],
@@ -46,6 +47,22 @@ async function join(socket, clientId, host = false, room = 'ABCDEF') {
 	socket.emit('join', room, clientId - 1, clientId, host);
 	return (await result)[0];
 }
+
+test('a compatibility check does not acquire TURN or participate in a lobby', async (t) => {
+	const acquire = t.mock.fn();
+	const { service, url } = await setup(t, { acquire });
+	const socket = io(url, { transports: ['websocket'], auth: { capabilitiesOnly: true }, reconnection: false });
+	t.after(() => socket.close());
+	const config = t.mock.fn();
+	socket.on('clientPeerConfig', config);
+	await next(socket, 'connect');
+	socket.emit('join', 'ABCDEF', 1, 1, true);
+	const result = await socket.timeout(3000).emitWithAck('voice_capabilities');
+	assert.deepEqual(result, { signaling: 1, mobileFrame: 1 });
+	assert.equal(service.lobbyCount, 0);
+	assert.equal(config.mock.callCount(), 0);
+	assert.equal(acquire.mock.callCount(), 0);
+});
 
 test('a relay assignment lasts through lobby changes and ends on socket disconnect', async (t) => {
 	const server = { urls: 'turn:127.0.0.1:3478?transport=udp' };

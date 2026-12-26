@@ -1,0 +1,16 @@
+html {
+	overflow: auto;
+	min-height: 100%;
+	height: auto;
+}
+#crewinfo {
+	box-sizing: border-box;
+	height: auto;
+	padding: 1rem;
+	overflow-wrap: anywhere;
+}
+#crewinfo a {
+	color: #77dfca;
+	display: inline-block;
+	padding: 0.5rem;
+}

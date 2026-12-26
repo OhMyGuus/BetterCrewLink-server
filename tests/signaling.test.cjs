@@ -4,9 +4,9 @@ const { createServer } = require('node:http');
 const { io } = require('socket.io-client');
 const { createSignalingServer } = require('../dist/signaling');
 
-async function setup(t, relay, expectedServers = []) {
+async function setup(t, relay, expectedServers = [], policy = { forceRelayOnly: false }) {
 	const http = createServer();
-	const service = createSignalingServer(http, { forceRelayOnly: false, iceServers: [] }, relay);
+	const service = createSignalingServer(http, { ...policy, iceServers: [] }, relay);
 	const clients = [];
 	t.after(async () => {
 		for (const socket of clients) socket.close();
@@ -24,7 +24,7 @@ async function setup(t, relay, expectedServers = []) {
 			});
 			clients.push(socket);
 			const [config] = await next(socket, 'clientPeerConfig');
-			assert.deepEqual(config, { forceRelayOnly: false, iceServers: expectedServers });
+			assert.deepEqual(config, { ...policy, iceServers: expectedServers });
 			return socket;
 		},
 	};
@@ -47,6 +47,13 @@ async function join(socket, clientId, host = false, room = 'ABCDEF') {
 	socket.emit('join', room, clientId - 1, clientId, host);
 	return (await result)[0];
 }
+
+test('sends the relay packet time with a leased TURN endpoint', async (t) => {
+	const server = { urls: 'turn:127.0.0.1:3478?transport=udp' };
+	const relay = { acquire: () => ({ server, release() {} }) };
+	const { connect } = await setup(t, relay, [server], { forceRelayOnly: true, relayPacketTimeMs: 40 });
+	await connect();
+});
 
 test('a compatibility check does not acquire TURN or participate in a lobby', async (t) => {
 	const acquire = t.mock.fn();

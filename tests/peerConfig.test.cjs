@@ -33,6 +33,19 @@ test('accepts custom TURN networks and a configured built-in relay', () => {
 	);
 });
 
+test('only accepts supported packet times for mandatory relay traffic', () => {
+	const config = { forceRelayOnly: true, iceServers: [{ urls: 'turn:relay.example.org', username: 'test', credential: 'test' }] };
+	const parse = (overrides) => parsePeerConfig(JSON.stringify({ ...config, ...overrides }));
+	assert.equal(parse({}).relayPacketTimeMs, undefined);
+	for (const relayPacketTimeMs of [20, 40]) {
+		assert.equal(parse({ relayPacketTimeMs }).relayPacketTimeMs, relayPacketTimeMs);
+	}
+	for (const relayPacketTimeMs of [0, 10, 30, 60, '40', null]) {
+		assert.throws(() => parse({ relayPacketTimeMs }), /relayPacketTimeMs/);
+	}
+	assert.throws(() => parse({ forceRelayOnly: false, relayPacketTimeMs: 40 }), /relayPacketTimeMs/);
+});
+
 test('rejects conflicting TURN listeners and insufficient allocation ranges', () => {
 	const base = { enabled: true, defaultUsername: 'u', defaultPassword: 'p', minPort: 49000, maxPort: 49001 };
 	for (const ports of [[3478], [3490, 3490], [0], [65536], [49000], [3500, 3501], 'extra', null]) {

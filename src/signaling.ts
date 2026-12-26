@@ -2,7 +2,7 @@ import { Server as HttpServer } from 'http';
 import { Server as HttpsServer } from 'https';
 import { Server } from 'socket.io';
 import type { VoiceServer, VoiceSocket } from './voiceSocket';
-import { type ClientEvents, type ServerEvents, signalingVersion } from './protocol/events';
+import { type ClientEvents, type PeerConfig, type ServerEvents, signalingVersion } from './protocol/events';
 import { protocolVersion } from './protocol/mobileFrame';
 import { isPeerSignal } from './protocol/peerSignal';
 import { ICEServer } from './ICEServer';
@@ -13,7 +13,7 @@ import { MobileSessions } from './mobileSessions';
 
 export function createSignalingServer(
 	server: HttpServer | HttpsServer,
-	config: { forceRelayOnly: boolean; iceServers: ICEServer[] },
+	config: PeerConfig,
 	relay?: { acquire(): { server: ICEServer; release(): void } }
 ) {
 	const io = new Server<ClientEvents, ServerEvents>(server, { allowEIO3: true });
@@ -29,10 +29,11 @@ export function createSignalingServer(
 		}
 		const lease = relay?.acquire();
 		if (lease) socket.once('disconnect', lease.release);
-		socket.emit(
-			'clientPeerConfig',
-			lease ? { forceRelayOnly: config.forceRelayOnly, iceServers: [...config.iceServers, lease.server] } : config
-		);
+		socket.emit('clientPeerConfig', {
+			forceRelayOnly: config.forceRelayOnly,
+			relayPacketTimeMs: config.relayPacketTimeMs,
+			iceServers: lease ? [...config.iceServers, lease.server] : config.iceServers,
+		});
 		directory.attach(socket);
 		attachVoice(socket, io, lobbies, directory, mobile);
 	});

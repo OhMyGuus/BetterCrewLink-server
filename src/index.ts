@@ -48,8 +48,8 @@ async function start() {
 		? await startRelayPool(peerConfig.integratedRelay, hostname!)
 		: undefined;
 	if (relay) server.once('close', () => void relay.stop());
-	const { forceRelayOnly, iceServers } = peerConfig;
-	const service = createSignalingServer(server, { forceRelayOnly, iceServers }, relay);
+	const { forceRelayOnly, relayPacketTimeMs, iceServers } = peerConfig;
+	const service = createSignalingServer(server, { forceRelayOnly, relayPacketTimeMs, iceServers }, relay);
 	registerDirectoryRoutes(app, service.directory, () => counts(service));
 	app.get('/health', (req, res) => {
 		res.json({

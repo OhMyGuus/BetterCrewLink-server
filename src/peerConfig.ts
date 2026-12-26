@@ -1,6 +1,7 @@
 import YAML from 'yaml';
 import path from 'path';
 import fs from 'fs';
+import type { PeerConfig as ClientPeerConfig } from './protocol/events';
 import { ICEServer } from './ICEServer';
 import { planRelays } from './relayPool';
 
@@ -20,10 +21,8 @@ export interface IntegratedRelaySettings {
 	defaultPassword: string;
 }
 
-interface PeerConfig {
-	forceRelayOnly: boolean;
+interface PeerConfig extends ClientPeerConfig {
 	integratedRelay: IntegratedRelaySettings;
-	iceServers: ICEServer[];
 }
 
 const DEFAULT_PEER_CONFIG: PeerConfig = {
@@ -94,9 +93,12 @@ export function parsePeerConfig(source: string): PeerConfig {
 		throw new Error('Invalid peerConfig.yml syntax');
 	}
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Expected peer configuration');
-	const { forceRelayOnly = false, iceServers = DEFAULT_PEER_CONFIG.iceServers, integratedRelay = {} } = raw;
+	const { forceRelayOnly = false, relayPacketTimeMs, iceServers = DEFAULT_PEER_CONFIG.iceServers, integratedRelay = {} } = raw;
 	if (typeof forceRelayOnly !== 'boolean' || !Array.isArray(iceServers) || !iceServers.every(validServer)) {
 		throw new Error('Invalid ICE servers or relay policy');
+	}
+	if (relayPacketTimeMs !== undefined && (!forceRelayOnly || (relayPacketTimeMs !== 20 && relayPacketTimeMs !== 40))) {
+		throw new Error('relayPacketTimeMs requires forceRelayOnly and must be 20 or 40');
 	}
 	if (!integratedRelay || typeof integratedRelay !== 'object' || Array.isArray(integratedRelay)) {
 		throw new Error('Invalid integrated relay');
@@ -126,7 +128,7 @@ export function parsePeerConfig(source: string): PeerConfig {
 	) {
 		throw new Error('Relay-only mode requires TURN');
 	}
-	return { forceRelayOnly, integratedRelay: relay, iceServers };
+	return { forceRelayOnly, relayPacketTimeMs, integratedRelay: relay, iceServers };
 }
 
 export default fs.existsSync(PEER_CONFIG_PATH)

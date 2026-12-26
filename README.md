@@ -151,6 +151,8 @@ directly connect to each other. You may want to customize this behavior to, for 
 to protect player IP addresses. To do so, head into the ``config`` folder and rename ``peerConfig.example.yml`` to
 ``peerConfig.yml`` and make the desired changes.
 
+With `forceRelayOnly: true`, optionally set `relayPacketTimeMs: 40` in `peerConfig.yml` to request 25 Opus packets per second per sender instead of the usual 50. Omit the option or set it to 20 to keep browser defaults. This reduces packet processing on busy relays but can add 20 ms of packetization delay. Each lost packet covers more speech. Compare loss and speech quality on the intended network. Older clients may ignore this preference.
+
 The `integratedRelay` section is optional and defaults to disabled. Set a username and password when enabling it. An explicit `iceServers: []` disables the default STUN entry. Relay-only mode requires either the integrated relay or a TURN entry with credentials. Invalid configurations stop startup. The desktop client can use a local ICE profile when `forceRelayOnly` is false.
 
 ### Scaling the integrated TURN relay

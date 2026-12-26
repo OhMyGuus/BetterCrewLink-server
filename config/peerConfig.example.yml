@@ -14,17 +14,18 @@ forceRelayOnly: false
 
 # Settings for the built-in TURN server.
 integratedRelay:
-  enabled: true # Use the-built in relay server if you run a small-scale server for private use.
+  enabled: false
   #relayIps: ['192.0.2.1']
   #listeningIps: ['192.0.2.1']
   #externalIps: { 'default': '192.0.2.1' }
   minPort: 49152
   maxPort: 65535
   listeningPort: 3478
+  additionalListeningPorts: []
   # Can be one of: OFF, FATAL, ERROR, WARN, INFO, DEBUG, TRACE, ALL
   debugLevel: 'INFO'
-  defaultUsername: 'M9DRVaByiujoXeuYAAAG'
-  defaultPassword: 'TpHR9HQNZ8taxjb3'
+  defaultUsername: ''
+  defaultPassword: ''
 # If you run into performance issues, you may want to look into offloading relay duties to a native TURN/STUN
 # implementation. You can configure them below.
 

@@ -1,4 +1,4 @@
-import { GameState } from "./gameState";
+import { GameState } from './gameState';
 
 export interface PublicLobby {
 	id: number;
@@ -9,6 +9,7 @@ export interface PublicLobby {
 	language: string;
 	mods: string;
 	isPublic: boolean;
+	mobileHost?: boolean;
 	isPublic2?: boolean;
 	server: string;
 	gameState: GameState;

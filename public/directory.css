@@ -1,0 +1,38 @@
+body {
+	margin: 0;
+	color: #eef4fa;
+	background: #101926;
+	font:
+		1rem/1.5 system-ui,
+		sans-serif;
+}
+main {
+	margin: auto;
+	max-width: 38rem;
+	padding: 1.25rem;
+	overflow-wrap: anywhere;
+}
+a {
+	color: #77dfca;
+	display: inline-block;
+	padding: 0.65rem 0;
+}
+article,
+section {
+	margin-top: 1rem;
+	padding: 1rem 1.25rem;
+	background: #1d2b3f;
+	border-radius: 0.75rem;
+}
+h1,
+h2,
+p {
+	margin: 0.4rem 0;
+}
+h2 {
+	font-size: 1.2rem;
+}
+.code {
+	font: bold 1.6rem monospace;
+	letter-spacing: 0.15em;
+}

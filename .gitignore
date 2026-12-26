@@ -2,3 +2,10 @@ dist/
 node_modules/
 config/*
 !config/*.example.*
+.env
+.env.*
+!.env.example
+privkey.pem
+fullchain.pem
+compose.override.yaml
+compose.override.yml

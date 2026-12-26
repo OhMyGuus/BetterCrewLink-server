@@ -1,0 +1,30 @@
+doctype html
+html(lang="en")
+	head
+		meta(charset="utf-8")
+		meta(name="viewport" content="width=device-width, initial-scale=1")
+		title Mobile lobbies · BetterCrewLink
+		link(rel="stylesheet" href="/public/directory.css")
+	body
+		main
+			a(href="/") ← BetterCrewLink
+			h1 Mobile lobbies
+			if code
+				section
+					p Enter this public game code in Among Us and use this voice server in BetterCrewLink.
+					strong.code= code
+			if unavailable
+				p(role="alert") This lobby is no longer available for mobile players.
+			p Only public lobbies with Mobile Host enabled are shown.
+			a(href="/mobile") Refresh list
+			if !lobbies.length
+				p No mobile hosts are advertising a lobby.
+			each lobby in lobbies
+				article
+					h2= lobby.title || lobby.host
+					p #{lobby.host} · #{lobby.language} · #{lobby.mods}
+					p #{lobby.current_players} / #{lobby.max_players || '–'} players
+					if lobby.joinable
+						a(href="/mobile/" + lobby.id) Show game code
+					else
+						span Full or in progress

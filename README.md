@@ -55,8 +55,9 @@ Optional environment variables:
  - `PORT`: Specifies the port that the server runs on. Defaults to `443` if `HTTPS` is enabled, and `9736` if not.
  - `HOSTNAME`: The hostname or IP of the server (a record without a proxy so if you have cloudflare make a extra dns record named for example direct.domain.com and disable the proxy for that record (this is for the turn server)
  - `NAME`: Specifies the server name
- - `HTTPS`: Enables https. You must place `privkey.pem` and `fullchain.pem` in your CWD.
+ - Set `HTTPS=true` to serve TLS using `privkey.pem` and `fullchain.pem` from `SSLPATH` or the working directory. Leave it unset or use `HTTPS=false` for HTTP.
  - `SSLPATH`: Specifies an alternate path to SSL certificates.
+ - `TRUSTED_PROXIES` accepts a comma-separated list of trusted reverse proxy IP addresses or CIDR ranges. Leave it empty to ignore forwarded headers. Review [Express proxy trust](https://expressjs.com/en/guide/behind-proxies.html) before enabling it.
 
 ## Deploy to Heroku
 
@@ -76,54 +77,62 @@ This will deploy an instance of the BetterCrewLink-server. You can get the URL o
 
 ## Docker Quickstart
 
-Run the server with [Docker](https://docs.docker.com/get-docker/) by running the following command:
+Run these commands from the repository root with [Docker](https://docs.docker.com/get-docker/) Engine 28 or newer and Compose v2.20.2 or newer.
 
-```
-docker run -d -p 9736:9736 ohmyguus/bettercrewlink-server:latest
+```sh
+docker compose up --build --wait
+docker compose ps
 ```
 
-To change the external port the server uses, change the *first* instance of the port. For example, to use port 8123:
+The server listens on [localhost](http://127.0.0.1:9736/health). [Loopback publishing](https://docs.docker.com/engine/network/port-publishing/) limits access through the published port to the Docker host. For remote players, put a TLS reverse proxy on that host. Forward WebSocket upgrades and HTTP traffic to `127.0.0.1:9736`. Configure the proxy to accept only your public hostname and replace incoming forwarded headers. Keep Docker's internal port at 9736 for the health check.
 
-```
-docker run -d -p 8123:9736 ohmyguus/bettercrewlink-server:latest
+Compose passes through `TRUSTED_PROXIES` from your environment or a local `.env` file. For TLS termination at a reverse proxy, set it to the proxy's source address as seen by the container. Docker networking may translate that address. Trust only addresses from which your proxy alone can connect, then rerun `docker compose up --wait` and check that the public links use HTTPS.
+
+Compose runs the server with a read-only filesystem, no Linux capabilities, privilege escalation disabled and a limit of 128 processes and threads. Stop it with `docker compose down`.
+
+To supply a custom peer configuration, create `config/peerConfig.yml` and add a local `compose.override.yaml` with the following content. Grant read access to UID 65532. Keep credentials outside version control. The default Compose configuration publishes only TCP for signaling. Enabling integrated TURN also requires a public hostname and UDP mappings for the configured listening and relay ports.
+
+```yaml
+services:
+  server:
+    volumes:
+      - type: bind
+        source: ./config/peerConfig.yml
+        target: /app/config/peerConfig.yml
+        read_only: true
+        bind:
+          create_host_path: false
 ```
 
 ### Building the Docker Image
 
-To build your own Docker image, do the following:
-
-1. Clone the repo
+To build the image without starting the service, run
 ```sh
-git clone https://github.com/OhMyGuus/BetterCrewLink-server.git
-cd BetterCrewLink-server
+docker compose build server
 ```
 
-2. Run the Docker build command:
-```sh
-docker build -t ohmyguus/bettercrewlink-server:build .
-```
+The build installs locked dependencies with lifecycle scripts disabled and runs tests without external network access. The [Distroless](https://github.com/GoogleContainerTools/distroless) runtime includes Node.js and the production application. It runs under UID and GID 65532 without a shell or package manager. Both base images are [pinned by digest](https://docs.docker.com/build/building/best-practices/). Review new digests regularly and rebuild to take security updates.
 
 ## Manual Installation
 
 ### Prerequisites
 
-This is an example of how to list things you need to use the software and how to install them.
-* [node.js](https://nodejs.org/en/download/)
-* yarn
+Use [Node.js 26 LTS](https://nodejs.org/en/download/) and Yarn Classic.
 ```sh
-npm install yarn -g
+npm install yarn@1.22.22 -g
 ```
 
 ### Installation
 
 1. Clone the repo
 ```sh
-git clone https://github.com/OhMyGuus/BetterCrewLink-server.git
+git clone https://github.com/greluc/BetterCrewLink-server.git
 cd BetterCrewLink-server
 ```
 2. Install NPM packages
 ```sh
-yarn install
+yarn install --frozen-lockfile
+yarn test
 ```
 3. Compile and run the project
 ```JS
@@ -131,11 +140,47 @@ yarn start
 ```
 4. Copy your server URL into CrewLink settings. Make sure everyone in your lobby is using the same server.
 ### Customizing Peer to Peer Behavior
+
+The signaling server accepts Socket.IO 4 clients and supports Engine.IO 3 for older clients. The integrated TURN service uses UDP. Forward the configured UDP listening port and relay port range when enabling it. For TCP relay support, configure an external TURN service.
+
+Every signaling client receives the configured ICE servers, including any TURN credentials. Use dedicated credentials with relay quotas, rotate them regularly and restrict access to the signaling endpoint for private installations. Anyone who can reach a public signaling endpoint can obtain its TURN credentials.
+
 By default CrewLink clients will attempt to establish connections directly to each other for sending voice and game 
 state data. As a fallback mechanism, CrewLink-server ships with an integrated TURN server in the event clients cannot
 directly connect to each other. You may want to customize this behavior to, for example, exclusively use the TURN relay
 to protect player IP addresses. To do so, head into the ``config`` folder and rename ``peerConfig.example.yml`` to
 ``peerConfig.yml`` and make the desired changes.
+
+With `forceRelayOnly: true`, optionally set `relayPacketTimeMs: 40` in `peerConfig.yml` to request 25 Opus packets per second per sender instead of the usual 50. Omit the option or set it to 20 to keep browser defaults. This reduces packet processing on busy relays but can add 20 ms of packetization delay. Each lost packet covers more speech. Compare loss and speech quality on the intended network. Older clients may ignore this preference.
+
+The `integratedRelay` section is optional and defaults to disabled. Set a username and password when enabling it. An explicit `iceServers: []` disables the default STUN entry. Relay-only mode requires either the integrated relay or a TURN entry with credentials. Invalid configurations stop startup. The desktop client can use a local ICE profile when `forceRelayOnly` is false.
+
+### Scaling the integrated TURN relay
+
+The server runs one TURN worker for each configured UDP listening port. A new signaling connection uses the worker with the fewest active assignments. Disconnecting releases that assignment. The default `additionalListeningPorts: []` preserves the single listener. For example, these settings inside `integratedRelay` distribute new socket connections over three workers.
+
+```yaml
+listeningPort: 3478
+additionalListeningPorts: [3479, 3480]
+minPort: 49152
+maxPort: 65535
+```
+
+Keep the other relay settings, including credentials, in your private configuration. Publish every configured UDP listener and the full UDP allocation range on the advertised host before enabling extra workers. The server splits that range into non-overlapping sections. Each connection receives one integrated endpoint alongside the configured external ICE servers. The server waits for every listener to bind before accepting clients. A port conflict stops startup.
+
+Capacity depends on the network and available CPU. A full mesh with 15 participants can send 210 directed audio streams. Reproduce the load with the desktop simulation and check packet counts at the intended concurrency. External TURN services remain supported.
+
+When both peers use the same concrete IPv4 relay address and have reciprocal TURN channel bindings, the integrated relay can forward ChannelData directly between allocations. Each side must have a valid permission. Workers in pools of up to eight exchange these packets through bounded message queues. Other paths, including wildcard addresses, missing reverse bindings and full queues, use UDP between allocations. Keep the UDP port mappings in place.
+
+The integrated relay uses the allocation and channel binding hooks in `node-turn` 0.0.6. When updating this dependency, run the UDP tests and the desktop simulation with `--lobbies=2 --players=15 --relay --relay-workers=4 --reconnect-rounds=14`. This checks that the 420 directed streams recover and existing peers keep their WebRTC connections across multiple reconnects.
+
+To offer DNS discovery for `https://example.org`, publish an SRV record in your DNS zone. For a TLS endpoint listening on port 9736, use
+
+```dns
+_bettercrewlink._tcp.example.org. 300 IN SRV 0 10 9736 voice.example.org.
+```
+
+Provide a certificate for `voice.example.org` and forward WebSocket traffic. The client preserves the entered scheme and asks the player to confirm the target. Explicit ports skip discovery. This lookup applies to the signaling server only.
 
 <!-- CONTRIBUTING -->
 ## Contributing

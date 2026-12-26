@@ -1,11 +1,13 @@
 doctype html
 head
+	meta(name="viewport" content="width=device-width, initial-scale=1")
 	title BetterCrewLink Server
 	link(rel="icon", href="https://github.com/OhMyGuus/CrewLink/raw/master/logo.png", type="image/x-icon")
 	meta(property='og:title' content='BetterCrewLink Server')
 	meta(property='og:description' content='Voice server for Among Us proximity voice chat')
 	meta(property='og:image' content='https://github.com/OhMyGuus/CrewLink/raw/master/logo.png')
 	link(rel='stylesheet', href='/public/styles.css')
+	link(rel='stylesheet', href='/public/home.css')
 
 
 img(src="https://github.com/OhMyGuus/CrewLink/raw/master/logo.png")
@@ -16,6 +18,17 @@ h1 BetterCrewlink Server
 	br
 	b #{address}
 	p There #{connectionCount === 1 ? 'is' : 'are'} currently #{connectionCount} connected user#{connectionCount === 1 ? '' : 's'} 
+	p
+		a(href="/mobile") Browse public mobile lobbies
+	if links
+		hr
+		p Check the voice server before connecting
+		strong= links.target
+		p
+			a(href=links.desktop) Open in BetterCrewLink
+		p
+			a(href=links.web rel="noreferrer") Open web client
+		small If the web client asks, enter the server address shown above.
 	<hr>
 	p
 		a(href="https://github.com/OhMyGuus/BetterCrewLink/releases/latest", target="_blank")
